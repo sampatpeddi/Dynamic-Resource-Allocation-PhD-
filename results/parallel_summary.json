@@ -1,0 +1,13 @@
+{
+  "cpu_cores": 2,
+  "k": 2,
+  "n_queries": 60,
+  "n_decomposable": 52,
+  "n_incorrect": 0,
+  "n_heavy_queries": 9,
+  "median_partition_speedup_heavy": 1.6281204482353255,
+  "median_parallel_speedup_heavy": 1.573734466511089,
+  "median_total_speedup_heavy": 2.8339694669559417,
+  "median_total_speedup_all_decomposable": 1.4067214836519004,
+  "estimated_alpha": 0.27086242473542943
+}

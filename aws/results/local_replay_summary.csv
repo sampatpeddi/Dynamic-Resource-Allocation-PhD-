@@ -1,0 +1,25 @@
+alpha,scenario,policy,sla_violation_pct,p95_latency,instance_hours
+0.15,bursty,AWS CPU target-tracking,31.53,110.27,3.19
+0.15,bursty,AWS-Proposed (this work),24.87,137.18,3.02
+0.15,bursty,Fixed 4 instances,67.82,71.8,1.33
+0.15,bursty,Fixed 9 instances,20.55,28.51,3.0
+0.15,peak,AWS CPU target-tracking,25.59,41.5,3.12
+0.15,peak,AWS-Proposed (this work),18.21,66.75,3.25
+0.15,peak,Fixed 4 instances,85.08,511.77,1.33
+0.15,peak,Fixed 9 instances,22.77,27.22,3.0
+0.15,steady,AWS CPU target-tracking,27.9,80.73,2.7
+0.15,steady,AWS-Proposed (this work),23.38,102.66,3.01
+0.15,steady,Fixed 4 instances,54.99,108.59,1.33
+0.15,steady,Fixed 9 instances,20.18,27.57,3.0
+0.27,bursty,AWS CPU target-tracking,36.2,120.54,3.26
+0.27,bursty,AWS-Proposed (this work),27.89,146.07,3.14
+0.27,bursty,Fixed 4 instances,67.82,71.8,1.33
+0.27,bursty,Fixed 9 instances,20.55,28.51,3.0
+0.27,peak,AWS CPU target-tracking,27.17,38.84,3.2
+0.27,peak,AWS-Proposed (this work),22.98,70.12,3.3
+0.27,peak,Fixed 4 instances,85.08,511.77,1.33
+0.27,peak,Fixed 9 instances,22.77,27.22,3.0
+0.27,steady,AWS CPU target-tracking,28.15,80.26,3.15
+0.27,steady,AWS-Proposed (this work),28.24,113.01,3.12
+0.27,steady,Fixed 4 instances,54.99,108.59,1.33
+0.27,steady,Fixed 9 instances,20.18,27.57,3.0

@@ -1,0 +1,21 @@
+{
+  "n_queries": 40,
+  "predictor_heldout_MAPE_pct": 47.25588836781437,
+  "alpha_used": 0.27086242473542943,
+  "k_parallel": 2,
+  "adaptive": {
+    "sla_met_pct": 90.0,
+    "core_seconds": 4.0419549670000094,
+    "parallel_share_pct": 10.0
+  },
+  "always_serial": {
+    "sla_met_pct": 92.5,
+    "core_seconds": 3.2603114870001377
+  },
+  "always_parallel": {
+    "sla_met_pct": 97.5,
+    "core_seconds": 5.413031233999902
+  },
+  "final_feedback_bias": 1.274837698107539,
+  "mean_planning_overhead_ms": 14.032706374997161
+}
