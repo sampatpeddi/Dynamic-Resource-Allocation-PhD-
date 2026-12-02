@@ -1,0 +1,16 @@
+
+# Python cache and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local databases and generated data
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Secrets
+.env
+*.pem
