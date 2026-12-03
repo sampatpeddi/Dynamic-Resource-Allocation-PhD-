@@ -226,17 +226,28 @@ class ParallelExecutor:
             return None
         return merge(plan, [_run_sql(p, plan.shard_sql) for p in self.shards])
 
-    def execute(self, sql: str, k: int = 1):
-        """Returns (DataFrame, info). info['mode'] is 'parallel', 'serial' or
-        'serial-fallback' (query not decomposable)."""
+    SHARD_MIN_SECONDS = 0.20   # measured: partitioning pays off only for heavy queries (>= ~0.15 s real runtime); margin for prediction error
+
+    def execute(self, sql: str, k: int = 1, predicted_serial_s: float | None = None):
+        """Returns (DataFrame, info). info['mode'] is one of:
+          'parallel'        k>1 worker processes over the shards
+          'sharded-serial'  k==1 but the query is heavy: shard queries run one after another
+                            in this process (smaller joins/scans -> faster, no process overhead)
+          'serial'          plain query on the full database
+          'serial-fallback' k>1 requested but the query cannot be decomposed safely
+        """
         t0 = time.perf_counter()
-        plan = decompose(sql) if k > 1 else None
-        if plan is None:
-            mode = "serial" if k <= 1 else "serial-fallback"
-            df, used = self.serial(sql), 1
-        else:
+        plan = decompose(sql) if (k > 1 or predicted_serial_s is not None) else None
+        if k > 1 and plan is not None:
             results = list(self._pool(k).map(_run_shard, [(p, plan.shard_sql) for p in self.shards]))
             df, mode, used = merge(plan, results), "parallel", k
+        elif (k <= 1 and plan is not None and predicted_serial_s is not None
+              and predicted_serial_s >= self.SHARD_MIN_SECONDS):
+            results = [_run_sql(p, plan.shard_sql) for p in self.shards]
+            df, mode, used = merge(plan, results), "sharded-serial", 1
+        else:
+            mode = "serial" if k <= 1 else "serial-fallback"
+            df, used = self.serial(sql), 1
         return df, dict(mode=mode, k=used, seconds=time.perf_counter() - t0)
 
     def close(self):

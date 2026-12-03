@@ -20,91 +20,70 @@ Incoming SQL --> Obj 2: analyzer + predictor --> Obj 1: allocator --> Obj 3: par
 ## Run
 
 ```bash
-python3 run_parallel_benchmark.py   # Obj 3: real SQLite benchmark; measures parallel overhead alpha (~25 s)
-python3 run_experiments.py          # Obj 1,2,4: predictor + 7 policies x 3 load scenarios x 10 seeds (~70 s)
-python3 pipeline.py                 # end-to-end real pipeline on SQLite (~40 s)
+pip install numpy pandas scikit-learn scipy matplotlib pytest
+python3 run_all.py          # everything, in order (~3.5 min): benchmark -> simulation -> real pipeline -> AWS replay
+# or step by step:
+python3 run_parallel_benchmark.py   # Obj 3: real SQLite benchmark, measures the parallel overhead alpha
+python3 run_experiments.py          # Obj 1,2,4: predictor + 7 policies x 3 load scenarios x 10 seeds
+python3 pipeline.py                 # real end-to-end pipeline on SQLite
+cd aws && python3 -m pytest tests -q   # 16 tests; AWS deployment guide: aws/README_AWS.md
 ```
-Outputs go to `results/` (CSV/JSON tables and figures). Run the benchmark first: the simulator
-reads the measured `alpha` from `results/parallel_summary.json` (falls back to 0.08).
+Outputs go to `results/`. **Run the benchmark on a machine with at least 2 CPU cores.** On 1 core parallel
+speed-up cannot be measured (it shows alpha > 1); the benchmark then flags its estimate as not representative,
+and the simulator ignores it and uses alpha = 0.15. Override with `DQP_ALPHA=0.3 python3 run_experiments.py`.
 
-## Results (this machine: 2 CPU cores)
+## Results (2-core machine, alpha = 0.27 measured, 10 seeds, 1200 s runs, cost in $ per run)
 
-**Objective 2 - predictor** (4000 train / 1000 held-out synthetic queries)
+**Objective 2 - predictor** (4000 train / 1000 held-out synthetic queries): Random Forest work error 16 % MAPE
+(R^2 0.89 on log runtime) vs 37 % for a hand-made complexity score; memory 26 %.
 
-| Model | Work MAPE | R^2 (log) |
-|---|---|---|
-| Random Forest on 16 features | 16.0 % | 0.89 |
-| Linear model on hand-made complexity score | 37.1 % | 0.23 |
+**Objective 3 - real parallel execution** (200k-row SQLite, 8 shards, k = 2): all 52 decomposable queries returned
+results identical to serial. On heavy queries (serial >= 0.15 s) partitioning alone gave ~2.1x and parallelism another
+~1.6x, giving alpha = 0.27. Light queries lose to the merge overhead, so the executor shards on one worker only
+when predicted runtime >= 0.2 s ("sharded-serial" mode).
 
-Memory MAPE 26 %. Most important features: self-join, number of predicates, scanned rows.
+**Objectives 1 + 4 - cluster simulation**
 
-**Objective 3 - real parallel execution** (200k-row SQLite, 8 shards, k = 2 processes)
-* 52 / 60 generated queries were decomposable; **all 52 returned results identical to serial execution**
-  (the other 8 are detected as non-decomposable and run serially; their correctness is trivially
-  that of SQLite itself).
-* On heavy queries the total speed-up was ~3.1x, of which ~2.0x comes from *partitioning* (smaller
-  scans/joins per shard) and ~1.68x from *parallelism* on 2 cores. The latter gives the overhead constant
-  **alpha = 0.19**, used by the allocator and simulator.
+| Scenario | Policy | SLA violations | p95 latency | Cost |
+|---|---|---|---|---|
+| steady | Reactive | 12.6 % | 31.1 s | 3.76 |
+| | **Proposed** | **6.1 %** | **19.6 s** | 4.56 |
+| | Static-Peak(36) | 20.2 % | 27.6 s | 4.32 |
+| bursty | Reactive | 22.4 % | 56.0 s | 3.98 |
+| | **Proposed** | **17.9 %** | **25.3 s** | 3.88 |
+| | Static-Peak(36) | 20.6 % | 28.5 s | 4.32 |
+| peak | Reactive | 10.1 % | 22.1 s | 4.17 |
+| | **Proposed** | 7.8 % | 18.8 s | 4.41 |
+| | Static-Peak(36) | 22.8 % | 27.2 s | 4.32 |
 
-**Objectives 1 + 4 - cluster simulation** (means over 10 seeds, 1200 s runs, cost in $ per run)
+* Proposed vs Reactive violations: steady p < 0.001, bursty p = 0.022, **peak p = 0.27 (not significant)**.
+* Proposed costs more than Reactive in steady (+21 %) and peak (+6 %) load, and about the same in bursty load.
+* Ablations: no parallel execution -> violations 21.6 / 30.7 / 21.0 % (steady / bursty / peak), the largest drop of any
+  component. No feedback -> 12.8 / 37.2 / 9.9 % but 15-22 % cheaper, so feedback is a cost/SLA trade-off.
+  Oracle predictions -> 4.2 / 14.9 / 4.0 %, which is the headroom left for a better predictor.
+* Sensitivity: the benefit shrinks as alpha grows. At alpha = 1.15 (parallelism useless) Proposed still beat Reactive
+  in a 4-seed check (22-28 % vs 35-73 %) but no longer beats a peak-sized fixed cluster in steady/bursty load.
 
-| Scenario | Policy | SLA violations | p95 latency | Cost | Utilization |
-|---|---|---|---|---|---|
-| steady | Static-16 | 55.0 % | 108.6 s | 1.92 | 84 % |
-| | Static-Peak(36) | 20.2 % | 27.6 s | 4.32 | 39 % |
-| | Reactive | 10.5 % | 26.9 s | 3.51 | 54 % |
-| | **Proposed** | **5.7 %** | **18.9 s** | 4.66 | 44 % |
-| bursty | Static-Peak(36) | 20.6 % | 28.5 s | 4.32 | 36 % |
-| | Reactive | 23.6 % | 52.7 s | 3.73 | 45 % |
-| | **Proposed** | 23.0 % | **26.6 s** | 3.90 | 53 % |
-| peak | Static-Peak(36) | 22.8 % | 27.2 s | 4.32 | 51 % |
-| | Reactive | 10.0 % | 22.7 s | 4.07 | 60 % |
-| | **Proposed** | **6.2 %** | **17.6 s** | 4.42 | 60 % |
+**Real pipeline** (80 queries on SQLite): the adaptive policy met 90 % of SLAs, always-serial 92.5 %: no measurable
+advantage on this small, mostly sub-second workload (a 2-query difference). Sharded-serial ran on 3.75 % of queries;
+on a 1-core test its gain on 3 queries was 0.97x, so **its benefit is shown by the benchmark but not confirmed end to end**.
 
-Full tables: `results/summary_means.csv`, `results/summary.csv`, paired t-tests in `results/significance.csv`.
+## Limitations (read before quoting numbers in a thesis)
+1. Cluster results come from a simulator with a synthetic workload; costs, the 15 s provisioning lag, the SLA rule
+   (6 s + 0.5 x work) and the hidden work function are my assumptions, and the predictor is tested on the same
+   generator, so its accuracy is optimistic. Validate on TPC-H/TPC-DS and public traces (Google/Alibaba/Azure).
+2. The real execution layer is one machine with SQLite and 200k rows; processes stand in for cloud workers. alpha comes
+   from ~10 heavy queries and moves between runs (0.19 - 0.27 on the same 2-core machine).
+3. The baselines (fixed sizes, reactive thresholds, fixed 2 workers per query for Reactive) are my own choices.
+4. Not implemented: multi-node deployment tested on real AWS, multi-tenant fairness, energy, spot pricing.
 
-What the data supports:
-* Proposed has fewer SLA violations than Reactive in steady (p < 0.001) and peak load (p = 0.055,
-  borderline), and a much lower p95 latency in all three scenarios.
-* **In the bursty scenario the SLA-violation difference vs Reactive and vs Static-Peak is not
-  significant** (p = 0.72 and 0.22): 4x bursts combined with a 15 s VM start-up lag cause violations
-  no policy can avoid. The gain there is tail latency (p95 26.6 s vs 52.7 s) and 10 % lower cost
-  than Static-Peak.
-* **Proposed is not cheaper than Reactive** (+5 % to +33 % cost). It buys lower violations and latency with
-  more capacity. Versus an always-on peak-sized cluster it costs about the same or less while
-  violating far fewer SLAs.
-* Ablations: removing parallel execution raises violations ~3.5x in steady/peak load (21.6 % vs 5.7 %,
-  20.9 % vs 6.2 %) and 1.3x in bursty load (30.4 % vs 23.0 %), so parallel execution (Objective 3) is the
-  largest single contributor. Removing feedback raises violations 1.6-2x but is 11-19 % cheaper, so
-  feedback is a cost/SLA trade-off, not a free win. An oracle predictor would cut violations further
-  (2.4-2.9 % in steady/peak, 19.9 % in bursty), which quantifies the value of better prediction.
+## Design fixes made during testing
+* Feedback from short parallel runs treated fixed process overhead as extra work -> only long parallel runs and
+  plain-serial runs update the predictor.
+* The allocator now adds workers only while each one still gives a real speed-up (`useful_kmax`), and memory no
+  longer forces extra workers. Before this, a measured alpha of 1.15 (1-CPU machine) collapsed Proposed to 97 % violations.
+* Allocator minimum runtime is a parameter (`min_time`), so fast real queries are not marked infeasible.
 
-**End-to-end real pipeline** (`pipeline.py`, 40 SLA-tagged sub-second queries on SQLite)
-
-| Strategy | SLA met | Capacity used (core-s) |
-|---|---|---|
-| Always serial | 90.0 % | 2.86 |
-| Always parallel (k=2) | 97.5 % | 4.76 |
-| **Adaptive (this work)** | 95.0 % | 3.47 (parallel for only 10 % of queries) |
-
-## Limitations (please read before quoting numbers in a thesis)
-1. **The cluster results are from a simulator with a synthetic workload.** Costs, the 15 s provisioning
-   lag, the SLA rule (6 s + 0.5 x work) and the hidden work function are my assumptions. The predictor
-   is trained and tested on the same generator, so its accuracy is optimistic. Validate on TPC-H/TPC-DS
-   and public traces (Google/Alibaba/Azure) before claiming real-world gains.
-2. **The real execution layer is one machine, 2 cores, SQLite, 200k rows**, with processes standing in for
-   cloud workers. `alpha` was estimated from only 8 heavy queries and is extrapolated to k up to 8.
-   The real-pipeline demo has 40 queries and its predictor has ~50 % MAPE on sub-second runtimes.
-3. The static baselines (16 and 36 workers) and the reactive thresholds are my own choices; results depend on them.
-4. Not implemented: real multi-node cloud deployment (Kubernetes/Spark), multi-tenant fairness, energy, spot pricing.
-
-## Two bugs found and fixed while testing (kept here so you know the design choices)
-* Feedback from short parallel runs treated fixed process overhead as extra work, inflating predictions and
-  triggering more parallel runs. Now only serial runs, or parallel runs >= 0.1 s, update the bias.
-* The allocator carried a 0.5 s minimum runtime from the simulator, making every sub-second real query look
-  infeasible. The floor is now a parameter (`min_time`).
-
-## Suggested next steps for the thesis
-Replace the synthetic generator with TPC-H/TPC-DS plans and real traces; run the executor on Spark SQL or
-Presto on Kubernetes with Prometheus metrics; replace the Random Forest by LSTM/XGBoost and the heuristic
-allocator by PPO/DQN or a metaheuristic (PSO/GWO), keeping this code as the baseline to beat.
+## Next steps
+Real workloads (TPC-H/DS + traces), a real multi-core/multi-node run (Spark SQL or PostgreSQL replicas on EC2/Kubernetes),
+LSTM/XGBoost predictors, RL (PPO/DQN) or metaheuristic (PSO/GWO) allocators as extra baselines to beat.

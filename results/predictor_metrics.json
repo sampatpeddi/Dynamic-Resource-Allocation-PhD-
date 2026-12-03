@@ -1,7 +1,7 @@
 {
   "random_forest": {
     "work_MAPE_%": 16.011695244568628,
-    "work_R2_log": 0.8906493357251187,
+    "work_R2_log": 0.8906493357251186,
     "mem_MAPE_%": 26.069647477126136
   },
   "complexity_score_linear": {

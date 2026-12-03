@@ -63,6 +63,7 @@ class ProposedPolicy(Policy):
     def bind(self, sim):
         self.allocator.alpha = sim.alpha
         self.allocator.worker_mem = sim.worker_mem
+        self.scaler.kmax = self.allocator.useful_kmax()      # demand cap uses the real max speed-up
 
     # predictions as seen by the policy
     def pw(self, q):

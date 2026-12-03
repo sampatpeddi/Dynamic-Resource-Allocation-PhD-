@@ -25,11 +25,16 @@ SEEDS = range(10)
 HORIZON = 1200.0
 
 
-def measured_alpha(default=0.08):
-    """Parallel-overhead constant measured by run_parallel_benchmark.py (Objective 3)."""
+def measured_alpha(default=0.15):
+    """Parallel-overhead constant: DQP_ALPHA env var > measured (if representative) > default."""
+    if os.environ.get("DQP_ALPHA"):
+        return float(os.environ["DQP_ALPHA"])
     path = os.path.join(OUT, "parallel_summary.json")
     if os.path.exists(path):
-        return json.load(open(path)).get("estimated_alpha") or default
+        j = json.load(open(path))
+        if j.get("representative", True) and j.get("estimated_alpha"):
+            return j["estimated_alpha"]
+        print(f"(measured alpha ignored: benchmark ran on {j.get('cpu_cores')} CPU core(s); using {default})")
     return default
 
 

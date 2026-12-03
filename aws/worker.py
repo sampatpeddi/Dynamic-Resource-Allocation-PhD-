@@ -34,12 +34,13 @@ def _term(*_):
 def process(msg: dict, ex, now=time.time) -> dict:
     """Run one query message; returns the metrics to publish."""
     t0 = now()
-    df, info = ex.execute(msg["sql"], int(msg.get("k", 1)))
+    df, info = ex.execute(msg["sql"], int(msg.get("k", 1)), predicted_serial_s=msg.get("pred_work"))
     done = now()
     latency = done - msg["arrival"]
     # runtime this query would have needed on one worker (same model as the allocator)
     serial_equiv = info["seconds"] * (speedup(info["k"], ALPHA) if info["k"] > 1 else 1.0)
-    ratio = serial_equiv / max(msg["raw_pred"], 1e-3)
+    # sharded-serial is faster than plain serial: do not let it distort the feedback ratio
+    ratio = serial_equiv / max(msg["raw_pred"], 1e-3) if info["mode"] != "sharded-serial" else 1.0
     return dict(latency=latency, violation=float(latency > msg["sla_s"]),
                 ratio=ratio, exec_s=done - t0, rows=len(df), mode=info["mode"])
 

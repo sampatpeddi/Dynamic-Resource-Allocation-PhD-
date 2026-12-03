@@ -1,21 +1,23 @@
 {
-  "n_queries": 40,
-  "predictor_heldout_MAPE_pct": 51.676768714094656,
-  "alpha_used": 1.1413212779551212,
+  "n_queries": 80,
+  "predictor_heldout_MAPE_pct": 42.609048692422306,
+  "partition_gain_used": 2.3999895783433884,
+  "alpha_used": 1.1496224227348097,
   "k_parallel": 2,
   "adaptive": {
-    "sla_met_pct": 90.0,
-    "core_seconds": 5.000388959999668,
-    "parallel_share_pct": 12.5
+    "sla_met_pct": 86.25,
+    "core_seconds": 13.850080882001294,
+    "parallel_share_pct": 0.0,
+    "sharded_serial_share_pct": 5.0
   },
   "always_serial": {
-    "sla_met_pct": 90.0,
-    "core_seconds": 3.9132298270003503
+    "sla_met_pct": 88.75,
+    "core_seconds": 12.584421529000338
   },
   "always_parallel": {
-    "sla_met_pct": 92.5,
-    "core_seconds": 8.348943149999513
+    "sla_met_pct": 86.25,
+    "core_seconds": 26.38806060400475
   },
-  "final_feedback_bias": 1.121108757028548,
-  "mean_planning_overhead_ms": 15.94023424999591
+  "final_feedback_bias": 1.2417474424690897,
+  "mean_planning_overhead_ms": 16.113099387519014
 }

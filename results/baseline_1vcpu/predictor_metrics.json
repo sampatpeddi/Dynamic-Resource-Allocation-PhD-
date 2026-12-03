@@ -1,0 +1,21 @@
+{
+  "random_forest": {
+    "work_MAPE_%": 16.011695244568628,
+    "work_R2_log": 0.8906493357251187,
+    "mem_MAPE_%": 26.069647477126136
+  },
+  "complexity_score_linear": {
+    "work_MAPE_%": 37.146021539871924,
+    "work_R2_log": 0.23089954428989257
+  },
+  "n_train": 4000,
+  "n_test": 1000,
+  "top_features": {
+    "selfjoin": 0.343,
+    "n_predicates": 0.23,
+    "log_scan_rows": 0.178,
+    "sql_len": 0.086,
+    "n_like": 0.046,
+    "n_subqueries": 0.042
+  }
+}

@@ -42,18 +42,35 @@ class ResourceAllocator:
                  alpha: float = 0.08, margin: float = 1.1, min_time: float = 0.5):
         self.kmax, self.worker_mem, self.alpha, self.margin = kmax, worker_mem, alpha, margin
         self.min_time = min_time
+        self.min_gain = 0.2          # an extra worker must add at least this much speed-up
+
+    def useful_kmax(self) -> int:
+        """Largest k whose extra worker still gives a real speed-up.
+        If parallelism does not pay (e.g. alpha >= 1, or one CPU) this is 1."""
+        best = 1
+        for k in range(2, self.kmax + 1):
+            if speedup(k, self.alpha) < 1.05 or speedup(k, self.alpha) - speedup(k - 1, self.alpha) < self.min_gain:
+                break
+            best = k
+        return best
 
     def required(self, pred_work: float, pred_mem: float, slack: float) -> Allocation:
-        """Smallest k predicted to finish within `slack` seconds."""
-        k_mem = 1
-        if pred_mem > 0:
-            k_mem = max(1, min(self.kmax, math.ceil(pred_mem / self.worker_mem)))
-        for k in range(k_mem, self.kmax + 1):
+        """Smallest k predicted to finish within `slack` seconds.
+
+        Memory is handled through the spill penalty inside exec_time(), not as a
+        forced minimum k: extra workers are only added when they actually make
+        the deadline, so a few big-memory queries cannot waste capacity when
+        parallelism barely pays (high alpha).  If no k meets the deadline, the
+        k with the shortest estimated time is returned."""
+        kcap = self.useful_kmax()
+        best = None
+        for k in range(1, kcap + 1):
             t = exec_time(pred_work, pred_mem, k, self.alpha, self.worker_mem, self.min_time)
             if t * self.margin <= slack:
                 return Allocation(k, True, t)
-        t = exec_time(pred_work, pred_mem, self.kmax, self.alpha, self.worker_mem, self.min_time)
-        return Allocation(self.kmax, False, t)
+            if best is None or t < best.est_time - 1e-9:
+                best = Allocation(k, False, t)
+        return best
 
     def allocate(self, pred_work: float, pred_mem: float, slack: float,
                  free: int | None = None) -> Allocation | None:
@@ -61,11 +78,8 @@ class ResourceAllocator:
         need = self.required(pred_work, pred_mem, slack)
         if free is None or free >= need.k:
             return need
-        k_mem = 1
-        if pred_mem > 0:
-            k_mem = max(1, min(self.kmax, math.ceil(pred_mem / self.worker_mem)))
         # deadline already unreachable: start as soon as a useful share is free
-        if not need.feasible and free >= max(k_mem, math.ceil(need.k / 2)):
+        if not need.feasible and free >= max(1, math.ceil(need.k / 2)):
             t = exec_time(pred_work, pred_mem, free, self.alpha, self.worker_mem, self.min_time)
             return Allocation(free, False, t)
         return None

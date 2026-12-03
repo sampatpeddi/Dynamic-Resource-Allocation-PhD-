@@ -5,9 +5,10 @@
   "n_decomposable": 52,
   "n_incorrect": 0,
   "n_heavy_queries": 11,
-  "median_partition_speedup_heavy": 2.357710371887861,
-  "median_parallel_speedup_heavy": 0.9340027676322922,
-  "median_total_speedup_heavy": 2.0415559744696554,
-  "median_total_speedup_all_decomposable": 0.8231042720753948,
-  "estimated_alpha": 1.1413212779551212
+  "median_partition_speedup_heavy": 2.3999895783433884,
+  "median_parallel_speedup_heavy": 0.9303959517948943,
+  "median_total_speedup_heavy": 1.9957453169424895,
+  "median_total_speedup_all_decomposable": 0.8368422732986422,
+  "estimated_alpha": 1.1496224227348097,
+  "representative": false
 }

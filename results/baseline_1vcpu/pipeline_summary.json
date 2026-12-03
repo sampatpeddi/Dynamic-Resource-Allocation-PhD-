@@ -1,0 +1,23 @@
+{
+  "n_queries": 80,
+  "predictor_heldout_MAPE_pct": 42.68636805513716,
+  "partition_gain_used": 2.348763208787797,
+  "alpha_used": 1.1372259591500464,
+  "k_parallel": 2,
+  "adaptive": {
+    "sla_met_pct": 86.25,
+    "core_seconds": 13.795156397000483,
+    "parallel_share_pct": 0.0,
+    "sharded_serial_share_pct": 5.0
+  },
+  "always_serial": {
+    "sla_met_pct": 88.75,
+    "core_seconds": 12.427326649000406
+  },
+  "always_parallel": {
+    "sla_met_pct": 86.25,
+    "core_seconds": 25.717047344001003
+  },
+  "final_feedback_bias": 1.2408880817606533,
+  "mean_planning_overhead_ms": 15.968221287505457
+}
